@@ -5,8 +5,8 @@ export async function onRequestGet({request,env}){
  try{
  const raw=await env.STOCK_KV.get('catalogo');const product=JSON.parse(raw||'{}').products?.find(p=>String(p.code).trim()==='1409');
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const names=product?.colorImages?.length?product.colorImages.map(c=>c.name):product?.colors||[];
- if(!names.some(n=>[color+' pu','pu '+color].includes(norm(n))))return new Response('Sin stock',{status:404});
+ const names=product?.colors||[];
+ if(!names.some(n=>[color,color+' pu','pu '+color].includes(norm(n))))return new Response('Sin stock',{status:404});
  const key='pilot-v1/1409/'+color+'.webp';
  let obj=env.COLOR_IMAGES?await env.COLOR_IMAGES.get(key):null;
  if(obj)return new Response(obj.body,{headers:{'content-type':'image/webp','cache-control':'no-store'}});
