@@ -352,9 +352,32 @@ document.querySelector('#gc-sent-yes').addEventListener('click',()=>{
 
 // Piloto 1409: selección local, sin alterar catálogo ni carrito.
 function gcPilotColor(swatch,c,x,img,colors){
- const name=String(c.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- if(!/^(negro|beige|camel|cemento|crudo|marfil|menta|mostaza|tomate|vison|suela)$/.test(name.replace(/(^pu | pu$)/g,'')))return;
+ const name=normalized(c.name).replace(/^PU | PU$/g,'');
+ if(!['NEGRO','BEIGE','CAMEL','CEMENTO','CRUDO','MARFIL','MENTA','MOSTAZA','TOMATE','VISON','SUELA'].includes(name))return;
  swatch.setAttribute('role','button');swatch.tabIndex=0;swatch.setAttribute('aria-pressed','false');swatch.style.cursor='pointer';
- const choose=()=>{const token=String(Number(img.dataset.previewToken||0)+1);img.dataset.previewToken=token;const color=name.replace(/(^pu | pu$)/g,'');const url=color==='negro'?x.image:'/api/color-preview?code=1409&color='+encodeURIComponent(color);const test=new Image();test.onload=()=>{if(img.dataset.previewToken!==token||!img.isConnected)return;img.src=url;for(const b of colors.children){b.setAttribute('aria-pressed',String(b===swatch));b.style.outline=b===swatch?'2px solid #fff':''}};test.onerror=()=>{if(img.dataset.previewToken===token)swatch.title='Vista previa no disponible'};test.src=url;};
+ const choose=async()=>{
+  const token=String(Number(img.dataset.previewToken||0)+1);img.dataset.previewToken=token;
+  const current=()=>img.isConnected&&img.dataset.previewToken===token;
+  let message=colors.parentElement.querySelector('.gc-preview-status');
+  if(!message){message=el('p','gc-preview-status');message.setAttribute('role','status');colors.after(message)}
+  message.textContent='Cargando vista previa…';
+  let url=x.image;
+  try{
+   if(name!=='NEGRO'){
+    const r=await fetch('/api/color-preview?code='+encodeURIComponent(x.code)+'&color='+encodeURIComponent(name)+'&v=2',{cache:'no-store'});
+    if(!r.ok)throw Error(await r.text());
+    if(!(r.headers.get('content-type')||'').startsWith('image/'))throw Error('Respuesta no válida');
+    url=URL.createObjectURL(await r.blob());
+   }
+   const test=new Image();test.src=url;await test.decode();
+   if(!current())return;
+   const old=img.dataset.previewObjectUrl;img.src=url;
+   img.dataset.previewObjectUrl=url.startsWith('blob:')?url:'';
+   if(old)URL.revokeObjectURL(old);
+   for(const b of colors.children){b.setAttribute('aria-pressed',String(b===swatch));b.style.outline=b===swatch?'2px solid #fff':''}
+   message.textContent=name==='NEGRO'?'':'Vista previa de color';
+  }catch(e){if(current())message.textContent='Vista previa no disponible: '+e.message;}
+  finally{if(url?.startsWith('blob:')&&img.dataset.previewObjectUrl!==url)URL.revokeObjectURL(url)}
+ };
  swatch.addEventListener('click',choose);swatch.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}});
 }
