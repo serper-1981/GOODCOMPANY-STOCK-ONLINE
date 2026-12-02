@@ -353,7 +353,7 @@ document.querySelector('#gc-sent-yes').addEventListener('click',()=>{
 // Piloto 1409: selección local, sin alterar catálogo ni carrito.
 function gcPilotColor(swatch,c,x,img,colors){
  const name=String(c.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- if(!/^(negro|beige|camel|cemento|crudo|marfil|menta|mostaza|tomate|vison|suela) pu$|^pu (negro|beige|camel|cemento|crudo|marfil|menta|mostaza|tomate|vison|suela)$/.test(name))return;
+ if(!/^(negro|beige|camel|cemento|crudo|marfil|menta|mostaza|tomate|vison|suela)$/.test(name.replace(/(^pu | pu$)/g,'')))return;
  swatch.setAttribute('role','button');swatch.tabIndex=0;swatch.setAttribute('aria-pressed','false');swatch.style.cursor='pointer';
  const choose=()=>{const token=String(Number(img.dataset.previewToken||0)+1);img.dataset.previewToken=token;const color=name.replace(/(^pu | pu$)/g,'');const url=color==='negro'?x.image:'/api/color-preview?code=1409&color='+encodeURIComponent(color);const test=new Image();test.onload=()=>{if(img.dataset.previewToken!==token||!img.isConnected)return;img.src=url;for(const b of colors.children){b.setAttribute('aria-pressed',String(b===swatch));b.style.outline=b===swatch?'2px solid #fff':''}};test.onerror=()=>{if(img.dataset.previewToken===token)swatch.title='Vista previa no disponible'};test.src=url;};
  swatch.addEventListener('click',choose);swatch.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}});
