@@ -424,6 +424,15 @@ function gcRecolorPixels(a,w,h,target,mid){
   const m=(1-smooth((l-165)/67))*clamp((65-c)/35)*(1-metal);
   const d=l-mid;
   const tone=d<0?d*(.85+light/230):d/(1+d/65);
-  for(let k=0;k<3;k++)a[i+k]=Math.round(a[i+k]*(1-m)+Math.max(0,Math.min(255,target[k]+tone))*m);
+  // Light materials need stronger relative shadows, not a flat RGB offset.
+  const strength=smooth((light-125)/65);
+  const ratio=Math.pow((l+9)/(mid+9),.82);
+  const shade=d<0?Math.max(.20,ratio):1+Math.min(.22,(ratio-1)*.22);
+  for(let k=0;k<3;k++){
+   const legacy=target[k]+tone;
+   const adaptive=target[k]*shade;
+   const value=legacy*(1-strength)+adaptive*strength;
+   a[i+k]=Math.round(a[i+k]*(1-m)+Math.max(0,Math.min(255,value))*m);
+  }
  }
 }
