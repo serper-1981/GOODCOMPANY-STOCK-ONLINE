@@ -375,7 +375,7 @@ function gcPilotColor(swatch,c,x,img,colors){
    img.dataset.previewObjectUrl=url.startsWith('blob:')?url:'';
    if(old)URL.revokeObjectURL(old);
    for(const b of colors.children){b.setAttribute('aria-pressed',String(b===swatch));b.style.outline=b===swatch?'2px solid #fff':''}
-   message.textContent=name==='NEGRO'?'':'Vista previa de color';
+   message.textContent=name==='NEGRO'?'':'Vista previa de color aproximado';
   }catch(e){if(current()){const old=img.dataset.previewObjectUrl;img.src=x.image;img.dataset.previewObjectUrl='';if(old)URL.revokeObjectURL(old);for(const b of colors.children){b.setAttribute('aria-pressed','false');b.style.outline=''}message.textContent='Vista previa no disponible: '+e.message;}}
   finally{if(url?.startsWith('blob:')&&img.dataset.previewObjectUrl!==url)URL.revokeObjectURL(url)}
  };
@@ -397,6 +397,33 @@ async function gcDemoVariant(x,name){
  for(let y=0;y<h;y++)for(let z=0;z<w;z++){const i=4*(y*w+z),r=a[i],g=a[i+1],b=a[i+2],l=lum(r,g,b),c=Math.max(r,g,b)-Math.min(r,g,b);if(y< h*.04||y>=h*.96||z<w*.04||z>=w*.96){border++;if(l>230&&c<22)white++;}if(l<95&&c<30){hist[Math.round(l)]++;dark++;}}
  if(white/border<.92||dark/(w*h)<.025)throw Error('Foto no apta para demostración automática');
  let mid=0,n=0;while(mid<255&&(n+=hist[mid])<dark/2)mid++;
- for(let i=0;i<a.length;i+=4){const r=a[i],g=a[i+1],b=a[i+2],l=lum(r,g,b),c=Math.max(r,g,b)-Math.min(r,g,b);const m=clamp((218-l)/48)*clamp((50-c)/30);const d=l-mid;const tone=d<0?d*.85:d/(1+d/55);for(let k=0;k<3;k++)a[i+k]=Math.round(a[i+k]*(1-m)+Math.max(0,Math.min(255,target[k]+tone))*m);}
+ gcRecolorPixels(a,w,h,target,mid);
  ctx.putImageData(data,0,0);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.92));if(!blob)throw Error('No se pudo generar imagen');gcDemoCache.set(key,blob);if(gcDemoCache.size>40)gcDemoCache.delete(gcDemoCache.keys().next().value);return blob;
+}
+
+// Protect narrow specular details, not broad highlights on the material.
+function gcRecolorPixels(a,w,h,target,mid){
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
+ const n=w*h,L=new Float32Array(n),C=new Float32Array(n),P=new Float32Array(n);
+ for(let j=0;j<n;j++){const i=j*4,r=a[i],g=a[i+1],b=a[i+2];L[j]=.2126*r+.7152*g+.0722*b;C[j]=Math.max(r,g,b)-Math.min(r,g,b);}
+ const radius=Math.max(2,Math.round(Math.min(w,h)/180));
+ for(let y=radius;y<h-radius;y++)for(let x=radius;x<w-radius;x++){
+  const j=y*w+x,l=L[j];if(l<65||l>242)continue;
+  const cross=Math.min((L[j-radius]+L[j+radius])/2,(L[j-radius*w]+L[j+radius*w])/2);
+  const peak=smooth((l-cross-18)/48)*smooth((l-65)/75);
+  const warm=smooth((a[j*4]-a[j*4+2]-18)/35)*smooth((l-65)/55);
+  P[j]=Math.max(peak,warm*.8);
+ }
+ const light=(target[0]+target[1]+target[2])/3;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const j=y*w+x,i=j*4,l=L[j],c=C[j];
+  let metal=P[j];
+  // Slightly protect the immediate edges of shiny details.
+  if(x>0&&x<w-1&&y>0&&y<h-1)metal=Math.max(metal,.48*Math.max(P[j-1],P[j+1],P[j-w],P[j+w]));
+  const m=(1-smooth((l-165)/67))*clamp((65-c)/35)*(1-metal);
+  const d=l-mid;
+  const tone=d<0?d*(.85+light/230):d/(1+d/65);
+  for(let k=0;k<3;k++)a[i+k]=Math.round(a[i+k]*(1-m)+Math.max(0,Math.min(255,target[k]+tone))*m);
+ }
 }
